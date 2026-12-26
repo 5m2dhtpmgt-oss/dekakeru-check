@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>中国語マスター</title>
+<meta name="apple-mobile-web-app-title" content="中国語マスター">
+<meta name="claude:search" content="中国語の日常会話と出張で使う表現を学ぶフレーズ集。文を1枚ずつのカードで音声を聞き、ピンインと日本語訳を確認し、自分の発音が聞き取られるかも試せる。">
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f4;--card:#fff;--ink:#18352c;--line:#bfd2c9;--on:#1f7a5c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1e19;--card:#19302a;--ink:#e8f4ef;--line:#345448}}
+:root[data-theme=dark]{--bg:#0f1e19;--card:#19302a;--ink:#e8f4ef;--line:#345448}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:16px}
+h1{font-size:1.5rem;margin:0 0 8px}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 12px;text-align:center;min-height:13rem}
+#zh{font-size:2.2rem;font-weight:700;margin:0 0 12px}
+#card p{margin:8px 0}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.big button{padding:18px}
+#mic{grid-column:1/-1}
+</style></head><body><main>
+<h1>中国語マスター</h1>
+<div class="bar" id="tabs"></div>
+<div id="card"><p id="zh" lang="zh-CN"></p><div id="ans" hidden><p id="py"></p><p id="ja"></p></div><button id="peek">読み方と意味を見る</button></div>
+<div class="big"><button id="play">🔊 聞く</button><button id="slow">ゆっくり聞く</button><button id="mic">🎤 話してみる</button><button id="prev">前へ</button><button id="next">次へ</button></div>
+<div class="big"><button id="ok">✅ 覚えた</button><button id="ng">まだ</button><button id="review" aria-pressed="false" style="grid-column:1/-1">まだのカードを復習</button></div>
+<p id="msg" aria-live="polite"></p>
+</main><script>
+const D={
+"あいさつ":`你好|nǐ hǎo|こんにちは
+早上好|zǎoshang hǎo|おはようございます
+谢谢|xièxie|ありがとう
+不客气|bú kèqi|どういたしまして
+对不起|duìbuqǐ|ごめんなさい
+没关系|méi guānxi|大丈夫です
+再见|zàijiàn|さようなら
+晚上好|wǎnshang hǎo|こんばんは
+请问|qǐngwèn|お尋ねします`,
+"食事・買物":`我要这个|wǒ yào zhège|これをください
+多少钱？|duōshao qián?|いくらですか
+很好吃|hěn hǎochī|おいしいです
+请不要放香菜|qǐng búyào fàng xiāngcài|パクチーは入れないでください
+可以刷卡吗？|kěyǐ shuākǎ ma?|カードは使えますか
+请结账|qǐng jiézhàng|お会計をお願いします
+请给我一杯水|qǐng gěi wǒ yì bēi shuǐ|水を一杯ください
+不要辣的|búyào là de|辛くしないでください`,
+"移動":`洗手间在哪儿？|xǐshǒujiān zài nǎr?|トイレはどこですか
+请到这个地址|qǐng dào zhège dìzhǐ|この住所までお願いします
+车站怎么走？|chēzhàn zěnme zǒu?|駅へはどう行きますか
+我要办理入住|wǒ yào bànlǐ rùzhù|チェックインします
+我迷路了|wǒ mílù le|道に迷いました
+要多长时间？|yào duō cháng shíjiān?|どのくらいかかりますか`,
+"出張・工場":`初次见面，请多关照|chūcì jiànmiàn, qǐng duō guānzhào|はじめまして、よろしくお願いします
+我是从日本来的|wǒ shì cóng Rìběn lái de|日本から来ました
+请再说一遍|qǐng zài shuō yí biàn|もう一度言ってください
+请说慢一点|qǐng shuō màn yìdiǎn|ゆっくり話してください
+可以拍照吗？|kěyǐ pāizhào ma?|写真を撮ってもいいですか
+请确认一下|qǐng quèrèn yíxià|確認をお願いします
+设备停了|shèbèi tíng le|設備が止まりました
+几点开始？|jǐ diǎn kāishǐ?|何時に始まりますか
+会议室在哪里？|huìyìshì zài nǎlǐ?|会議室はどこですか`,
+"現場":`请开机|qǐng kāijī|機械を起動してください
+请停机|qǐng tíngjī|機械を止めてください
+急停按钮在哪里？|jítíng ànniǔ zài nǎlǐ?|非常停止ボタンはどこですか
+危险！|wēixiǎn!|危ない！
+注意安全|zhùyì ānquán|安全に気をつけて
+请戴安全帽|qǐng dài ānquánmào|ヘルメットをかぶってください
+出故障了|chū gùzhàng le|故障しました
+报警了|bàojǐng le|警報が出ました
+原因是什么？|yuányīn shì shénme?|原因は何ですか
+什么时候能修好？|shénme shíhou néng xiūhǎo?|いつ直りますか
+请再试一次|qǐng zài shì yí cì|もう一度試してください
+没有问题|méiyǒu wèntí|問題ありません
+有问题|yǒu wèntí|問題があります
+请看这里|qǐng kàn zhèlǐ|ここを見てください
+图纸在哪里？|túzhǐ zài nǎlǐ?|図面はどこですか
+请给我看数据|qǐng gěi wǒ kàn shùjù|データを見せてください
+这个尺寸不对|zhège chǐcùn bú duì|この寸法が違います
+这是不良品|zhè shì bùliángpǐn|これは不良品です
+生产线停了|shēngchǎnxiàn tíng le|生産ラインが止まりました
+节拍是多少秒？|jiépāi shì duōshao miǎo?|タクトは何秒ですか
+请调整一下|qǐng tiáozhěng yíxià|調整してください
+请接通电源|qǐng jiētōng diànyuán|電源を入れてください
+需要备件|xūyào bèijiàn|予備部品が必要です
+今天做到哪里？|jīntiān zuòdào nǎlǐ?|今日はどこまでやりますか
+明天继续|míngtiān jìxù|明日続けます
+完成了|wánchéng le|完了しました
+请做记录|qǐng zuò jìlù|記録してください
+辛苦了|xīnkǔ le|お疲れさまです`};
+const $=id=>document.getElementById(id);
+let list=[],i=0,rec=null,cat="あいさつ",st={};
+try{st=JSON.parse(localStorage.getItem("zhmaster"))||{}}catch(e){}
+function say(rate){
+  if(!window.speechSynthesis){$("msg").textContent="この画面では音声を使えません。Safariで開いてください。";return}
+  stop();speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(list[i][0]);u.lang="zh-CN";u.rate=rate;
+  speechSynthesis.speak(u);
+}
+function stop(){if(rec){rec.onresult=rec.onerror=rec.onend=null;rec.abort();rec=null;$("mic").textContent="🎤 話してみる"}}
+const clean=t=>t.replace(/[^\u4e00-\u9fff0-9a-z]/gi,"");
+function draw(){
+  stop();if(!list.length){$("card").hidden=true;$("msg").textContent="まだのカードはありません。カテゴリを選んでください。";return}
+  $("card").hidden=false;const [z,p,j]=list[i];
+  $("zh").textContent=z;$("py").textContent=p;$("ja").textContent=j;$("ans").hidden=true;
+  const all=Object.values(D).join("\n").split("\n");
+  $("msg").textContent=(i+1)+" / "+list.length+"　覚えた "+all.filter(l=>st[l.split("|")[0]]===1).length+" / "+all.length;
+}
+$("mic").onclick=()=>{if(!list.length)return;
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){$("msg").textContent="この画面では聞き取りを使えません。Safariで開いてください。";return}
+  if(rec){rec.stop();return}
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  let heard="";rec=new R();rec.lang="zh-CN";rec.interimResults=false;
+  rec.onresult=e=>{heard=e.results[0][0].transcript;$("msg").textContent=clean(heard)===clean(list[i][0])?"⭕ 通じました！「"+heard+"」":"△ こう聞こえました：「"+heard+"」"};
+  rec.onerror=e=>{heard="-";$("msg").textContent="聞き取れませんでした（"+e.error+"）。マイクと音声認識の許可を確認してください。"};
+  rec.onend=()=>{if(!heard)$("msg").textContent="声が届きませんでした。もう一度どうぞ。";rec=null;$("mic").textContent="🎤 話してみる"};
+  $("mic").textContent="■ 話し終わったら押す";$("msg").textContent="どうぞ、話してください。";
+  try{rec.start()}catch(e){$("msg").textContent="開始できませんでした。再読み込みしてください。";stop()}
+};
+function show(k){
+  [...$("tabs").children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===k));
+  cat=k;$("review").setAttribute("aria-pressed","false");list=D[k].split("\n").map(l=>l.split("|"));i=0;draw();
+}
+Object.keys(D).forEach(k=>{const b=document.createElement("button");b.textContent=k;b.onclick=()=>show(k);$("tabs").append(b)});
+$("play").onclick=()=>{if(list.length)say(0.95)};$("slow").onclick=()=>{if(list.length)say(0.6)};
+$("peek").onclick=()=>{$("ans").hidden=!$("ans").hidden};
+$("next").onclick=()=>{if(!list.length)return;i=(i+1)%list.length;draw()};
+$("prev").onclick=()=>{if(!list.length)return;i=(i+list.length-1)%list.length;draw()};
+function mark(v){
+  if(!list.length)return;
+  st[list[i][0]]=v;try{localStorage.setItem("zhmaster",JSON.stringify(st))}catch(e){}
+  if(v===1&&$("review").getAttribute("aria-pressed")==="true"){list.splice(i,1);i=i%(list.length||1)}else i=(i+1)%list.length;
+  draw();
+}
+$("ok").onclick=()=>mark(1);$("ng").onclick=()=>mark(0);
+$("review").onclick=()=>{
+  if($("review").getAttribute("aria-pressed")==="true"){show(cat);return}
+  $("review").setAttribute("aria-pressed","true");
+  list=Object.values(D).join("\n").split("\n").map(l=>l.split("|")).filter(c=>st[c[0]]===0);i=0;draw();
+};
+show("あいさつ");
+</script></body></html>
