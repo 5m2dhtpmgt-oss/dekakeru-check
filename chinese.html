@@ -22,7 +22,7 @@ button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff
 input{display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0}
 #all button{display:block;width:100%;text-align:left;margin:4px 0}
 </style></head><body><main>
-<h1>中国語マスター <small>v12</small></h1>
+<h1>中国語マスター <small>v13</small></h1>
 <button id="open" aria-expanded="false">📋 一覧・検索</button>
 <div id="finder" hidden><input id="q" type="search" placeholder="日本語・中国語で検索" aria-label="検索"><select id="scene" aria-label="場面" style="font:inherit;padding:10px;width:100%;margin-bottom:6px"></select><select id="sort" aria-label="並び替え" style="font:inherit;padding:10px;width:100%"><option value="">元の順</option><option value="yum">覚えた → まだ → 未学習</option><option value="muy">まだ → 未学習 → 覚えた</option><option value="umy">未学習 → まだ → 覚えた</option></select><p id="hits"></p><div id="all" style="max-height:50vh;overflow:auto"></div></div>
 <button onclick="document.getElementById('nj').scrollIntoView({block:'center'})">＋単語を追加</button>
@@ -165,7 +165,10 @@ function beep(ok){
 }
 function show(k){
   [...$("tabs").children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===k));
-  cat=k;$("review").setAttribute("aria-pressed","false");list=(D[k]||"").split("\n").filter(Boolean).map(l=>l.split("|"));i=0;draw();
+  cat=k;$("review").setAttribute("aria-pressed","false");const every=k==="全て"||k==="ランダム";
+  list=(every?Object.values(D).join("\n"):D[k]||"").split("\n").filter(Boolean).map(l=>l.split("|"));
+  if(k==="ランダム")for(let x=list.length-1;x>0;x--){const y=Math.floor(Math.random()*(x+1));[list[x],list[y]]=[list[y],list[x]]}
+  i=0;draw();
 }
 Object.keys(D).forEach(k=>{const b=document.createElement("button");b.textContent=k;b.onclick=()=>show(k);$("tabs").append(b)});
 $("play").onclick=()=>{if(shown())say(0.95)};$("slow").onclick=()=>{if(shown())say(0.6)};
@@ -239,5 +242,6 @@ $("scene").onchange=find;
 $("open").onclick=()=>{scenes();const o=$("finder").hidden;$("finder").hidden=!o;$("open").setAttribute("aria-expanded",o);if(o)find()};
 $("q").oninput=find;$("sort").onchange=find;
 sync();
+["ランダム","全て"].forEach(n=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>show(n);$("tabs").prepend(b)});
 show("あいさつ");
 </script></body></html>
