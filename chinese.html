@@ -21,7 +21,8 @@ button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff
 #mic{grid-column:1/-1}
 input{display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0}
 </style></head><body><main>
-<h1>中国語マスター <small>v6</small></h1>
+<h1>中国語マスター <small>v7</small></h1>
+<button onclick="document.getElementById('nj').scrollIntoView({block:'center'})">＋単語を追加</button>
 <div class="bar" id="tabs"></div>
 <div id="card"><p id="badge"></p><p id="zh" lang="zh-CN"></p><div id="ans" hidden><p id="py"></p><p id="ja"></p></div><button id="peek">読み方と意味を見る</button></div>
 <div class="big"><button id="play">🔊 聞く</button><button id="slow">ゆっくり聞く</button><button id="mic">🎤 話してみる</button><button id="prev">前へ</button><button id="next">次へ</button></div>
@@ -32,6 +33,7 @@ input{display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;
 <p>日本語は翻訳サービス（MyMemory）に送られます。仕事の秘密や個人情報は入れないでください。</p>
 <input id="nj" placeholder="日本語" aria-label="日本語"><button id="tr">翻訳</button>
 <input id="nz" placeholder="中国語（直せます）" aria-label="中国語" lang="zh-CN"><button id="save">保存</button>
+<p id="am" role="status" style="font-weight:700"></p>
 <button id="del">表示中の追加単語を削除</button>
 </main><script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js"></script>
 <script>
@@ -163,7 +165,10 @@ function show(k){
 Object.keys(D).forEach(k=>{const b=document.createElement("button");b.textContent=k;b.onclick=()=>show(k);$("tabs").append(b)});
 $("play").onclick=()=>{if(shown())say(0.95)};$("slow").onclick=()=>{if(shown())say(0.6)};
 $("peek").onclick=()=>{$("ans").hidden=!$("ans").hidden};
-$("next").onclick=()=>step(1);
+$("next").onclick=()=>{
+  if(shown()&&st[list[i][0]]===undefined){st[list[i][0]]=0;try{localStorage.setItem("zhmaster",JSON.stringify(st))}catch(e){}}
+  step(1);
+};
 $("prev").onclick=()=>step(-1);
 function mark(v){
   if(!shown())return;
@@ -187,19 +192,20 @@ function sync(){
 const tidy=t=>t.replace(/[|\n]/g," ").trim();
 const tab=document.createElement("button");tab.textContent="追加";tab.onclick=()=>show("追加");$("tabs").append(tab);
 $("tr").onclick=async()=>{
-  const j=tidy($("nj").value);if(!j)return;$("nz").value="";$("tr").textContent="翻訳中…";
+  const j=tidy($("nj").value);if(!j){$("am").textContent="日本語を入力してください。";return}
+  $("am").textContent="";$("nz").value="";$("tr").textContent="翻訳中…";
   try{
     const r=await (await fetch("https://api.mymemory.translated.net/get?langpair=ja|zh-CN&q="+encodeURIComponent(j))).json();
     if(Number(r.responseStatus)!==200)throw 0;
-    $("nz").value=r.responseData.translatedText;
-  }catch(e){$("nz").placeholder="翻訳できません。中国語を直接入力できます"}
+    $("nz").value=r.responseData.translatedText;$("am").textContent="中国語を確認して「保存」を押してください。";
+  }catch(e){$("am").textContent="翻訳できませんでした。中国語を直接入力して保存できます。"}
   $("tr").textContent="翻訳";
 };
 $("save").onclick=()=>{
-  const j=tidy($("nj").value),z=tidy($("nz").value);if(!j||!z)return;
+  const j=tidy($("nj").value),z=tidy($("nz").value);if(!j||!z){$("am").textContent="日本語と中国語の両方が必要です。先に「翻訳」を押してください。";return}
   const py=window.pinyinPro?window.pinyinPro.pinyin(z):"";
   my=my.filter(c=>c[0]!==z);my.push([z,py,j]);sync();$("nj").value="";$("nz").value="";
-  show("追加");i=list.length-1;draw();
+  show("追加");i=list.length-1;draw();$("am").textContent="「"+z+"」を追加しました。上の「追加」で確認できます。";
 };
 $("del").onclick=()=>{
   if(cat!=="追加"||!shown())return;
