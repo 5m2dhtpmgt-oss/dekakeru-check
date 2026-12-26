@@ -19,15 +19,22 @@ button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff
 #card p{margin:8px 0}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.big button{padding:18px}
 #mic{grid-column:1/-1}
+input{display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0}
 </style></head><body><main>
-<h1>中国語マスター</h1>
+<h1>中国語マスター <small>v6</small></h1>
 <div class="bar" id="tabs"></div>
 <div id="card"><p id="badge"></p><p id="zh" lang="zh-CN"></p><div id="ans" hidden><p id="py"></p><p id="ja"></p></div><button id="peek">読み方と意味を見る</button></div>
 <div class="big"><button id="play">🔊 聞く</button><button id="slow">ゆっくり聞く</button><button id="mic">🎤 話してみる</button><button id="prev">前へ</button><button id="next">次へ</button></div>
 <div class="big"><button id="ok">✅ 覚えた</button><button id="ng">🔁 まだ</button><button id="clear" style="grid-column:1/-1">リセット（未学習に戻す）</button><button id="hk" aria-pressed="false" style="grid-column:1/-1">覚えたカードを隠す</button><button id="review" aria-pressed="false" style="grid-column:1/-1">まだのカードを復習</button></div>
 <p id="judge" aria-live="assertive" style="font-size:4rem;text-align:center;margin:0"></p>
 <p id="msg" aria-live="polite"></p>
-</main><script>
+<hr><h2 style="font-size:1.1rem">単語を追加</h2>
+<p>日本語は翻訳サービス（MyMemory）に送られます。仕事の秘密や個人情報は入れないでください。</p>
+<input id="nj" placeholder="日本語" aria-label="日本語"><button id="tr">翻訳</button>
+<input id="nz" placeholder="中国語（直せます）" aria-label="中国語" lang="zh-CN"><button id="save">保存</button>
+<button id="del">表示中の追加単語を削除</button>
+</main><script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js"></script>
+<script>
 const D={
 "あいさつ":`你好|nǐ hǎo|こんにちは
 早上好|zǎoshang hǎo|おはようございます
@@ -127,12 +134,13 @@ $("mic").onclick=()=>{
   if(!shown())return;
   if(!R){$("msg").textContent="この画面では聞き取りを使えません。Safariで開いてください。";return}
   if(rec){finish();return}
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
   if(window.speechSynthesis)speechSynthesis.cancel();
   let heard="",err="",done=false;const r=rec=new R();r.lang="zh-CN";r.interimResults=true;r.continuous=false;
   const judge=()=>{
     if(done)return;done=true;stop();
     if(!heard){$("msg").textContent="聞き取れませんでした"+(err?"（"+err+"）":"")+"。マイクと音声入力の設定を確認してください。";return}
-    const ok=clean(heard)===clean(list[i][0]);$("judge").textContent=ok?"⭕":"❌";$("msg").textContent=(ok?"通じました：":"こう聞こえました：")+"「"+heard+"」";
+    const ok=clean(heard)===clean(list[i][0]);$("judge").textContent=ok?"⭕":"❌";beep(ok);$("msg").textContent=(ok?"通じました：":"こう聞こえました：")+"「"+heard+"」";
   };
   finish=judge;
   r.onresult=e=>{heard=[...e.results].map(x=>x[0].transcript).join("");clearTimeout(timer);timer=setTimeout(judge,1500)};
@@ -142,10 +150,15 @@ $("mic").onclick=()=>{
   timer=setTimeout(judge,8000);
   try{r.start()}catch(e){err="開始できません";judge()}
 };
-let finish=()=>{};
+let finish=()=>{},ac=null;
+function beep(ok){
+  if(!ac)return;ac.resume();
+  (ok?[880,1320]:[220,180]).forEach((f,k)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+0.15+k*0.2;
+    o.type=ok?"sine":"square";o.frequency.value=f;g.gain.value=ok?0.3:0.12;o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+0.18)});
+}
 function show(k){
   [...$("tabs").children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===k));
-  cat=k;$("review").setAttribute("aria-pressed","false");list=D[k].split("\n").map(l=>l.split("|"));i=0;draw();
+  cat=k;$("review").setAttribute("aria-pressed","false");list=(D[k]||"").split("\n").filter(Boolean).map(l=>l.split("|"));i=0;draw();
 }
 Object.keys(D).forEach(k=>{const b=document.createElement("button");b.textContent=k;b.onclick=()=>show(k);$("tabs").append(b)});
 $("play").onclick=()=>{if(shown())say(0.95)};$("slow").onclick=()=>{if(shown())say(0.6)};
@@ -166,5 +179,32 @@ $("review").onclick=()=>{
   list=Object.values(D).join("\n").split("\n").map(l=>l.split("|")).filter(c=>st[c[0]]===0);i=0;draw();
 };
 if(window.speechSynthesis)speechSynthesis.getVoices();
+let my=[];try{my=JSON.parse(localStorage.getItem("zhmy"))||[]}catch(e){}
+function sync(){
+  if(my.length)D["追加"]=my.map(c=>c.join("|")).join("\n");else delete D["追加"];
+  try{localStorage.setItem("zhmy",JSON.stringify(my))}catch(e){}
+}
+const tidy=t=>t.replace(/[|\n]/g," ").trim();
+const tab=document.createElement("button");tab.textContent="追加";tab.onclick=()=>show("追加");$("tabs").append(tab);
+$("tr").onclick=async()=>{
+  const j=tidy($("nj").value);if(!j)return;$("nz").value="";$("tr").textContent="翻訳中…";
+  try{
+    const r=await (await fetch("https://api.mymemory.translated.net/get?langpair=ja|zh-CN&q="+encodeURIComponent(j))).json();
+    if(Number(r.responseStatus)!==200)throw 0;
+    $("nz").value=r.responseData.translatedText;
+  }catch(e){$("nz").placeholder="翻訳できません。中国語を直接入力できます"}
+  $("tr").textContent="翻訳";
+};
+$("save").onclick=()=>{
+  const j=tidy($("nj").value),z=tidy($("nz").value);if(!j||!z)return;
+  const py=window.pinyinPro?window.pinyinPro.pinyin(z):"";
+  my=my.filter(c=>c[0]!==z);my.push([z,py,j]);sync();$("nj").value="";$("nz").value="";
+  show("追加");i=list.length-1;draw();
+};
+$("del").onclick=()=>{
+  if(cat!=="追加"||!shown())return;
+  const z=list[i][0];my=my.filter(c=>c[0]!==z);delete st[z];sync();show("追加");
+};
+sync();
 show("あいさつ");
 </script></body></html>
