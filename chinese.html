@@ -24,7 +24,7 @@ button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff
 <div class="bar" id="tabs"></div>
 <div id="card"><p id="badge"></p><p id="zh" lang="zh-CN"></p><div id="ans" hidden><p id="py"></p><p id="ja"></p></div><button id="peek">読み方と意味を見る</button></div>
 <div class="big"><button id="play">🔊 聞く</button><button id="slow">ゆっくり聞く</button><button id="mic">🎤 話してみる</button><button id="prev">前へ</button><button id="next">次へ</button></div>
-<div class="big"><button id="ok">✅ 覚えた</button><button id="ng">まだ</button><button id="review" aria-pressed="false" style="grid-column:1/-1">まだのカードを復習</button></div>
+<div class="big"><button id="ok">✅ 覚えた</button><button id="ng">🔁 まだ</button><button id="clear" style="grid-column:1/-1">リセット（未学習に戻す）</button><button id="hk" aria-pressed="false" style="grid-column:1/-1">覚えたカードを隠す</button><button id="review" aria-pressed="false" style="grid-column:1/-1">まだのカードを復習</button></div>
 <p id="judge" aria-live="assertive" style="font-size:4rem;text-align:center;margin:0"></p>
 <p id="msg" aria-live="polite"></p>
 </main><script>
@@ -101,45 +101,65 @@ function say(rate){
   if(best)u.voice=best;
   speechSynthesis.speak(u);
 }
-function stop(){if(rec){rec.onresult=rec.onerror=rec.onend=null;rec.abort();rec=null;$("mic").textContent="🎤 話してみる"}}
+let timer=0;
+function stop(){clearTimeout(timer);if(rec){rec.onresult=rec.onerror=rec.onend=null;rec.abort();rec=null;$("mic").textContent="🎤 話してみる"}}
 const clean=t=>t.replace(/[^\u4e00-\u9fff0-9a-z]/gi,"");
+const hiding=()=>$("hk").getAttribute("aria-pressed")==="true";
+const visible=c=>!hiding()||st[c[0]]!==1;
 function draw(){
-  stop();if(!list.length){$("card").hidden=true;$("msg").textContent="まだのカードはありません。カテゴリを選んでください。";return}
+  stop();$("judge").textContent="";
+  if(list.length&&!visible(list[i])){const n=list.findIndex(visible);if(n>=0)i=n}
+  if(!list.length||!visible(list[i])){$("card").hidden=true;$("msg").textContent="表示するカードがありません。";return}
   $("card").hidden=false;const [z,p,j]=list[i];
-  $("judge").textContent="";
-  $("badge").textContent=st[z]===1?"✅ 覚えた":st[z]===0?"🔁 まだ":"未学習";
-  $("zh").textContent=z;$("py").textContent=p;$("ja").textContent=j;$("ans").hidden=true;
+  $("zh").textContent=z;$("py").textContent=p;$("ja").textContent=j;$("ans").hidden=true;badge();
   const all=Object.values(D).join("\n").split("\n");
   $("msg").textContent=(i+1)+" / "+list.length+"　覚えた "+all.filter(l=>st[l.split("|")[0]]===1).length+" / "+all.length;
 }
-$("mic").onclick=()=>{if(!list.length)return;
+function badge(){const v=st[list[i][0]];$("badge").textContent=v===1?"✅ 覚えた":v===0?"🔁 まだ":"未学習"}
+function step(d){
+  const n=list.length;
+  for(let k=1;k<=n;k++){const j=((i+d*k)%n+n)%n;if(visible(list[j])){i=j;break}}
+  draw();
+}
+const shown=()=>!$("card").hidden;
+$("mic").onclick=()=>{
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!shown())return;
   if(!R){$("msg").textContent="この画面では聞き取りを使えません。Safariで開いてください。";return}
-  if(rec){rec.stop();return}
+  if(rec){finish();return}
   if(window.speechSynthesis)speechSynthesis.cancel();
-  let heard="";rec=new R();rec.lang="zh-CN";rec.interimResults=false;
-  rec.onresult=e=>{heard=e.results[0][0].transcript;const ok=clean(heard)===clean(list[i][0]);$("judge").textContent=ok?"⭕":"❌";$("msg").textContent=(ok?"通じました：":"こう聞こえました：")+"「"+heard+"」"};
-  rec.onerror=e=>{heard="-";$("msg").textContent="聞き取れませんでした（"+e.error+"）。マイクと音声認識の許可を確認してください。"};
-  rec.onend=()=>{if(!heard)$("msg").textContent="声が届きませんでした。もう一度どうぞ。";rec=null;$("mic").textContent="🎤 話してみる"};
+  let heard="",err="",done=false;const r=rec=new R();r.lang="zh-CN";r.interimResults=true;r.continuous=false;
+  const judge=()=>{
+    if(done)return;done=true;stop();
+    if(!heard){$("msg").textContent="聞き取れませんでした"+(err?"（"+err+"）":"")+"。マイクと音声入力の設定を確認してください。";return}
+    const ok=clean(heard)===clean(list[i][0]);$("judge").textContent=ok?"⭕":"❌";$("msg").textContent=(ok?"通じました：":"こう聞こえました：")+"「"+heard+"」";
+  };
+  finish=judge;
+  r.onresult=e=>{heard=[...e.results].map(x=>x[0].transcript).join("");clearTimeout(timer);timer=setTimeout(judge,1500)};
+  r.onerror=e=>{err=e.error;judge()};
+  r.onend=judge;
   $("judge").textContent="";$("mic").textContent="■ 話し終わったら押す";$("msg").textContent="どうぞ、話してください。";
-  try{rec.start()}catch(e){$("msg").textContent="開始できませんでした。再読み込みしてください。";stop()}
+  timer=setTimeout(judge,8000);
+  try{r.start()}catch(e){err="開始できません";judge()}
 };
+let finish=()=>{};
 function show(k){
   [...$("tabs").children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===k));
   cat=k;$("review").setAttribute("aria-pressed","false");list=D[k].split("\n").map(l=>l.split("|"));i=0;draw();
 }
 Object.keys(D).forEach(k=>{const b=document.createElement("button");b.textContent=k;b.onclick=()=>show(k);$("tabs").append(b)});
-$("play").onclick=()=>{if(list.length)say(0.95)};$("slow").onclick=()=>{if(list.length)say(0.6)};
+$("play").onclick=()=>{if(shown())say(0.95)};$("slow").onclick=()=>{if(shown())say(0.6)};
 $("peek").onclick=()=>{$("ans").hidden=!$("ans").hidden};
-$("next").onclick=()=>{if(!list.length)return;i=(i+1)%list.length;draw()};
-$("prev").onclick=()=>{if(!list.length)return;i=(i+list.length-1)%list.length;draw()};
+$("next").onclick=()=>step(1);
+$("prev").onclick=()=>step(-1);
 function mark(v){
-  if(!list.length)return;
-  st[list[i][0]]=v;try{localStorage.setItem("zhmaster",JSON.stringify(st))}catch(e){}
-  if(v===1&&$("review").getAttribute("aria-pressed")==="true"){list.splice(i,1);i=i%(list.length||1)}else i=(i+1)%list.length;
-  draw();
+  if(!shown())return;
+  const z=list[i][0];if(v===null)delete st[z];else st[z]=v;
+  try{localStorage.setItem("zhmaster",JSON.stringify(st))}catch(e){}
+  badge();$("msg").textContent=v===1?"「覚えた」にしました。":v===0?"「まだ」にしました。":"未学習に戻しました。";
 }
-$("ok").onclick=()=>mark(1);$("ng").onclick=()=>mark(0);
+$("ok").onclick=()=>mark(1);$("ng").onclick=()=>mark(0);$("clear").onclick=()=>mark(null);
+$("hk").onclick=()=>{$("hk").setAttribute("aria-pressed",!hiding());draw()};
 $("review").onclick=()=>{
   if($("review").getAttribute("aria-pressed")==="true"){show(cat);return}
   $("review").setAttribute("aria-pressed","true");
