@@ -22,11 +22,12 @@ button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff
 input{display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0}
 #all button{display:block;width:100%;text-align:left;margin:4px 0}
 </style></head><body><main>
-<h1>中国語マスター <small>v14</small></h1>
+<h1>中国語マスター <small>v15</small></h1>
 <button id="open" aria-expanded="false">📋 一覧・検索</button>
 <div id="finder" hidden><input id="q" type="search" placeholder="日本語・中国語で検索" aria-label="検索"><select id="scene" aria-label="場面" style="font:inherit;padding:10px;width:100%;margin-bottom:6px"></select><select id="sort" aria-label="並び替え" style="font:inherit;padding:10px;width:100%"><option value="">元の順</option><option value="yum">覚えた → まだ → 未学習</option><option value="muy">まだ → 未学習 → 覚えた</option><option value="umy">未学習 → まだ → 覚えた</option></select><p id="hits"></p><div id="all" style="max-height:50vh;overflow:auto"></div></div>
 <button onclick="document.getElementById('nj').scrollIntoView({block:'center'})">＋単語を追加</button>
 <div class="bar" id="tabs"></div>
+<button id="rv" aria-pressed="false" style="width:100%;margin-bottom:8px">🔄 日本語 → 中国語モード</button>
 <div id="card"><p id="badge"></p><p id="zh" lang="zh-CN"></p><div id="ans" hidden><p id="py"></p><p id="ja"></p></div><button id="peek">読み方と意味を見る</button></div>
 <div class="big"><button id="play">🔊 聞く</button><button id="slow">ゆっくり聞く</button><button id="mic">🎤 話してみる</button><button id="prev">前へ</button><button id="next">次へ</button></div>
 <div class="big"><button id="ok">✅ 覚えた</button><button id="ng">🔁 まだ</button><button id="clear" style="grid-column:1/-1">リセット（未学習に戻す）</button><button id="hk" aria-pressed="false" style="grid-column:1/-1">覚えたカードを隠す</button><button id="review" aria-pressed="false" style="grid-column:1/-1">まだのカードを復習</button></div>
@@ -125,7 +126,10 @@ function draw(){
   if(list.length&&!visible(list[i])){const n=list.findIndex(visible);if(n>=0)i=n}
   if(!list.length||!visible(list[i])){$("card").hidden=true;$("msg").textContent="表示するカードがありません。";return}
   $("card").hidden=false;const [z,p,j]=list[i];
-  $("zh").textContent=z;$("py").textContent=p;$("ja").textContent=j;$("ans").hidden=true;badge();
+  const rv=$("rv").getAttribute("aria-pressed")==="true";
+  $("zh").textContent=rv?j:z;$("zh").lang=rv?"ja":"zh-CN";$("py").textContent=p;$("ja").textContent=rv?z:j;$("ja").lang=rv?"zh-CN":"ja";
+  $("ja").style&&($("ja").style.fontSize=rv?"2rem":"");
+  $("peek").textContent=rv?"中国語の答えを見る":"読み方と意味を見る";$("ans").hidden=true;badge();
   const all=Object.values(D).join("\n").split("\n");
   $("msg").textContent=(i+1)+" / "+list.length+"　覚えた "+all.filter(l=>st[l.split("|")[0]]===1).length+" / "+all.length;
 }
@@ -147,7 +151,7 @@ $("mic").onclick=()=>{
   const judge=()=>{
     if(done)return;done=true;stop();
     if(!heard){$("msg").textContent="聞き取れませんでした"+(err?"（"+err+"）":"")+"。マイクと音声入力の設定を確認してください。";return}
-    const ok=clean(heard)===clean(list[i][0]);$("judge").textContent=ok?"⭕":"❌";beep(ok);$("msg").textContent=(ok?"通じました：":"こう聞こえました：")+"「"+heard+"」";
+    const ok=clean(heard)===clean(list[i][0]);$("judge").textContent=ok?"⭕":"❌";beep(ok);$("ans").hidden=false;$("msg").textContent=(ok?"通じました：":"こう聞こえました：")+"「"+heard+"」";
   };
   finish=judge;
   r.onresult=e=>{heard=[...e.results].map(x=>x[0].transcript).join("");clearTimeout(timer);timer=setTimeout(judge,1500)};
@@ -241,6 +245,7 @@ function scenes(){
 $("scene").onchange=find;
 $("open").onclick=()=>{scenes();const o=$("finder").hidden;$("finder").hidden=!o;$("open").setAttribute("aria-expanded",o);if(o)find()};
 $("q").oninput=find;$("sort").onchange=find;
+$("rv").onclick=()=>{$("rv").setAttribute("aria-pressed",$("rv").getAttribute("aria-pressed")!=="true");draw()};
 sync();
 ["ランダム","全て"].forEach(n=>{const b=document.createElement("button");b.textContent=n;b.onclick=()=>show(n);$("tabs").prepend(b)});
 show("あいさつ");
