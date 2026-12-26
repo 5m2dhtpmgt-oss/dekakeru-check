@@ -20,8 +20,11 @@ button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff
 .big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.big button{padding:18px}
 #mic{grid-column:1/-1}
 input{display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0}
+#all button{display:block;width:100%;text-align:left;margin:4px 0}
 </style></head><body><main>
-<h1>中国語マスター <small>v7</small></h1>
+<h1>中国語マスター <small>v9</small></h1>
+<button id="open" aria-expanded="false">📋 一覧・検索</button>
+<div id="finder" hidden><input id="q" type="search" placeholder="日本語・中国語で検索" aria-label="検索"><select id="sort" aria-label="並び替え" style="font:inherit;padding:10px;width:100%"><option value="">元の順</option><option value="yum">覚えた → まだ → 未学習</option><option value="muy">まだ → 未学習 → 覚えた</option><option value="umy">未学習 → まだ → 覚えた</option></select><p id="hits"></p><div id="all" style="max-height:50vh;overflow:auto"></div></div>
 <button onclick="document.getElementById('nj').scrollIntoView({block:'center'})">＋単語を追加</button>
 <div class="bar" id="tabs"></div>
 <div id="card"><p id="badge"></p><p id="zh" lang="zh-CN"></p><div id="ans" hidden><p id="py"></p><p id="ja"></p></div><button id="peek">読み方と意味を見る</button></div>
@@ -211,6 +214,22 @@ $("del").onclick=()=>{
   if(cat!=="追加"||!shown())return;
   const z=list[i][0];my=my.filter(c=>c[0]!==z);delete st[z];sync();show("追加");
 };
+const norm=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").normalize("NFC").toLowerCase().replace(/\s/g,"");
+function find(){
+  const k=$("q").value.trim(),box=$("all");box.textContent="";let n=0;const rows=[];
+  Object.keys(D).forEach(c=>D[c].split("\n").forEach((line,x)=>{
+    const [z,py,j]=line.split("|");
+    if(k&&!(z.includes(k)||j.includes(k)||py.toLowerCase().includes(k.toLowerCase())||(/^[a-z\s]+$/i.test(k)&&norm(py).includes(norm(k)))))return;
+    const b=document.createElement("button");b.textContent=z+"　"+j+(st[z]===1?" ✅":st[z]===0?" 🔁":"");
+    b.onclick=()=>{if(hiding()&&st[z]===1)$("hk").setAttribute("aria-pressed",false);show(c);i=x;draw();say(0.95);$("card").scrollIntoView({block:"center"})};
+    rows.push({b,s:st[z]===1?"y":st[z]===0?"m":"u"});n++;
+  }));
+  const o=$("sort").value;if(o)rows.sort((a,b)=>o.indexOf(a.s)-o.indexOf(b.s));
+  rows.forEach(r=>box.append(r.b));
+  $("hits").textContent=n?n+"件（タップでカードと音声）":"見つかりません。";
+}
+$("open").onclick=()=>{const o=$("finder").hidden;$("finder").hidden=!o;$("open").setAttribute("aria-expanded",o);if(o)find()};
+$("q").oninput=find;$("sort").onchange=find;
 sync();
 show("あいさつ");
 </script></body></html>
