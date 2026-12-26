@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>出かける前チェック</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="出かける前">
+<meta name="claude:search" content="出かける前に鍵や財布、戸締まりを確認する持ち物チェックリスト。項目をタップしてチェックし、追加やリセットができる。大きな行が並ぶシンプルな画面。">
+<style>
+:root{color-scheme:light dark;--bg:#eef3f8;--card:#fff;--ink:#172a46;--line:#b9c8da;--on:#2f62b5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a2b;--card:#1a2840;--ink:#eaf1fb;--line:#3b5074;--on:#4a7fd4}}
+:root[data-theme=dark]{--bg:#101a2b;--card:#1a2840;--ink:#eaf1fb;--line:#3b5074;--on:#4a7fd4}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,sans-serif}
+main{max-width:28rem;margin:auto;padding:20px}
+h1{font-size:1.6rem;margin:0}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:12px}
+#list button{display:block;width:100%;text-align:left;margin:8px 0;padding:16px}
+#list button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}
+.row{display:flex;gap:8px;margin:12px 0}input{flex:1;min-width:0}
+</style></head><body><main>
+<h1>出かける前チェック</h1>
+<p id="status" aria-live="polite"></p>
+<div id="list"></div>
+<div class="row"><input id="new" placeholder="持ち物を追加" aria-label="持ち物を追加"><button id="add">追加</button></div>
+<button id="reset">チェックをリセット</button>
+</main><script>
+let items=["鍵","財布","スマホ","戸締まり","エアコンを消した"].map(n=>({n,c:false}));
+try{const s=JSON.parse(localStorage.getItem("check"));if(Array.isArray(s))items=s}catch(e){}
+const $=id=>document.getElementById(id);
+function draw(){
+  $("list").textContent="";
+  items.forEach(i=>{const b=document.createElement("button");b.textContent=(i.c?"✓ ":"○ ")+i.n;b.setAttribute("aria-pressed",i.c);b.onclick=()=>{i.c=!i.c;draw()};$("list").append(b)});
+  const left=items.filter(i=>!i.c).length;
+  $("status").textContent=left?"あと"+left+"個です":"全部OK。いってらっしゃい！";
+  try{localStorage.setItem("check",JSON.stringify(items))}catch(e){}
+}
+$("add").onclick=()=>{const n=$("new").value.trim();if(n){items.push({n,c:false});$("new").value="";draw()}};
+$("reset").onclick=()=>{items.forEach(i=>i.c=false);draw()};
+draw();
+</script></body></html>
