@@ -22,7 +22,7 @@ button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff
 input{display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0}
 #all button{display:block;width:100%;text-align:left;margin:4px 0}
 </style></head><body><main>
-<h1>中国語マスター <small>v15</small></h1>
+<h1>中国語マスター <small>v16</small></h1>
 <button id="open" aria-expanded="false">📋 一覧・検索</button>
 <div id="finder" hidden><input id="q" type="search" placeholder="日本語・中国語で検索" aria-label="検索"><select id="scene" aria-label="場面" style="font:inherit;padding:10px;width:100%;margin-bottom:6px"></select><select id="sort" aria-label="並び替え" style="font:inherit;padding:10px;width:100%"><option value="">元の順</option><option value="yum">覚えた → まだ → 未学習</option><option value="muy">まだ → 未学習 → 覚えた</option><option value="umy">未学習 → まだ → 覚えた</option></select><p id="hits"></p><div id="all" style="max-height:50vh;overflow:auto"></div></div>
 <button onclick="document.getElementById('nj').scrollIntoView({block:'center'})">＋単語を追加</button>
@@ -36,6 +36,7 @@ input{display:block;box-sizing:border-box;width:100%;font:inherit;color:inherit;
 <hr><h2 style="font-size:1.1rem">単語を追加</h2>
 <p>日本語は翻訳サービス（MyMemory）に送られます。仕事の秘密や個人情報は入れないでください。</p>
 <input id="nj" placeholder="日本語" aria-label="日本語"><button id="tr">翻訳</button>
+<button id="dl">DeepLで開く</button> <button id="gg">Google翻訳で開く</button>
 <input id="nz" placeholder="中国語（直せます）" aria-label="中国語" lang="zh-CN"><button id="save">保存</button>
 <p id="am" role="status" style="font-weight:700"></p>
 <button id="del">表示中の追加単語を削除</button>
@@ -57,7 +58,7 @@ const D={
 请不要放香菜|qǐng búyào fàng xiāngcài|パクチーは入れないでください
 可以刷卡吗？|kěyǐ shuākǎ ma?|カードは使えますか
 请结账|qǐng jiézhàng|お会計をお願いします
-请给我一杯水|qǐng gěi wǒ yì bēi shuǐ|水を一杯ください
+不用了，谢谢|búyòng le, xièxie|いりません（大丈夫です）\n请给我一杯水|qǐng gěi wǒ yì bēi shuǐ|水を一杯ください
 不要辣的|búyào là de|辛くしないでください`,
 "移動":`洗手间在哪儿？|xǐshǒujiān zài nǎr?|トイレはどこですか
 请到这个地址|qǐng dào zhège dìzhǐ|この住所までお願いします
@@ -213,6 +214,12 @@ $("tr").onclick=async()=>{
   }catch(e){$("am").textContent="翻訳できませんでした。中国語を直接入力して保存できます。"}
   $("tr").textContent="翻訳";
 };
+function openT(url){
+  const j=tidy($("nj").value);if(!j){$("am").textContent="日本語を入力してください。";return}
+  window.open(url(encodeURIComponent(j)),"_blank");$("am").textContent="翻訳結果をコピーして、中国語の欄に貼ってから「保存」を押してください。";
+}
+$("dl").onclick=()=>openT(t=>"https://www.deepl.com/translator#ja/zh/"+t);
+$("gg").onclick=()=>openT(t=>"https://translate.google.com/?sl=ja&tl=zh-CN&op=translate&text="+t);
 $("save").onclick=()=>{
   const j=tidy($("nj").value),z=tidy($("nz").value);if(!j||!z){$("am").textContent="日本語と中国語の両方が必要です。先に「翻訳」を押してください。";return}
   const py=window.pinyinPro?window.pinyinPro.pinyin(z):"";
